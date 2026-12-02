@@ -686,6 +686,29 @@ function _fillTypeSelect(id,list,allLabel){
   return s.value;
 }
 
+
+// ====== PEN MOVEMENT LOG (حركة) ======
+function _allPens(){return [...(db.pens||[]),...(db.dorperPens||[]),...(db.pygmyPens||[])];}
+function _penName(id){const p=id?_allPens().find(x=>x.id===id):null;return p?p.name:null;}
+function recMove(a,toPenId){
+  if(!a.moves)a.moves=[];
+  if(!a.moves.length&&a.penId&&(a.entered||a.addedAt))a.moves.push({date:a.entered||a.addedAt,from:null,to:_penName(a.penId)});
+  a.moves.push({date:new Date().toISOString(),from:_penName(a.penId),to:_penName(toPenId)});
+}
+function showMoves(id,kind){
+  const arr=kind==='d'?db.dorperAnimals:kind==='p'?db.pygmyAnimals:db.animals;
+  const a=arr.find(x=>x.id===id);if(!a)return;
+  let mv=[...(a.moves||[])];
+  if(!mv.length&&a.penId)mv.push({date:a.entered||a.addedAt,from:null,to:_penName(a.penId)});
+  mv.reverse();
+  const back=kind==='d'?`openDorperAnimal('${id}')`:kind==='p'?`openPygmyAnimal('${id}')`:`rAnimal()`;
+  const txt=m=>m.from&&m.to?`نُقل من «${m.from}» إلى «${m.to}»`:m.to?`دخل حظيرة «${m.to}»`:m.from?`خرج من حظيرة «${m.from}»`:'—';
+  openMdl(`🧭 حركة ${tbadge(a.number,a.color)}`,`
+    ${mv.length===0?'<div class="empty">لا توجد تنقلات مسجلة</div>':mv.map(m=>`<div class="li mb8"><span style="font-size:12.5px;font-weight:600">${txt(m)}</span><span class="muted" style="font-size:11px">${m.date?fmt(m.date):'—'}</span></div>`).join('')}
+    <button class="btn-g w100 jc mt8" onclick="${back}">↩ رجوع</button>
+  `);
+}
+
 // ====== HIJRI/GREGORIAN DATE PICKER (global) ======
 const HIJRI_MONTHS=['محرم','صفر','ربيع الأول','ربيع الآخر','جمادى الأولى','جمادى الآخرة','رجب','شعبان','رمضان','شوال','ذو القعدة','ذو الحجة'];
 let calMode='g';
@@ -1106,6 +1129,7 @@ function rAnimal(){
       ${a.alive?`<button class="btn-r" onclick="showDF()">💀 نفوق</button>`:`<button class="btn-g" onclick="undoDeath()">↩ إلغاء</button>`}
       <button class="btn-g" onclick="openSellA()">💰 بيع</button>
       <button class="btn-g" onclick="openTransfer()">🧱 ${pen?'نقل':'لحظيرة'}</button>
+      <button class="btn-g" onclick="showMoves('${a.id}','s')">🧭 حركة</button>
       ${a.cat==='n'&&a.gender==='أنثى'?`<button class="btn-g green" onclick="promote()">❤️ أم</button>`:''}
       <button class="btn-g" onclick="openEditAnimalTag()">✎ تعديل الرقم</button>
       <button class="btn-r" onclick="showDC()">🗑 حذف</button>
@@ -1229,8 +1253,8 @@ function openTransfer(){
   const others=db.pens.filter(p=>p.id!==a.penId);
   openMdl(`نقل #${a.number}`,`${a.penId?`<button class="btn-r mb8 w100 jc" onclick="removeFromPen('${curAnimal}')">🚪 إخراج من الحظيرة</button>`:''}${others.length===0?'<div class="empty">لا توجد حظائر أخرى</div>':others.map(p=>`<div class="li" style="cursor:pointer" onclick="doTransfer('${curAnimal}','${p.id}')"><span style="font-weight:700">${p.name}</span><span class="muted" style="font-size:11px">${p.alert!==false?`تنبيه ${p.days}y`:'بلا تنبيه'}</span></div>`).join('')}`);
 }
-function doTransfer(aid,pid){const a=db.animals.find(x=>x.id===aid);const _p=db.pens.find(p=>p.id===pid);if(a&&!confirm('نقل #'+a.number+' ('+a.color+') إلى حظيرة «'+(_p?_p.name:'')+'»؟'))return;if(a){if(a.cat==='n'&&a.motherId)a.detached=true;a.penId=pid;a.entered=new Date().toISOString();}save();toast('تم النقل');closeMdl();rHome();}
-function removeFromPen(id){if(!confirm('إخراج هذا الكائن من الحظيرة؟'))return;const a=db.animals.find(x=>x.id===id);if(a){a.penId=null;a.entered=null;}save();toast('تم الإخراج');closeMdl();rHome();}
+function doTransfer(aid,pid){const a=db.animals.find(x=>x.id===aid);const _p=db.pens.find(p=>p.id===pid);if(a&&!confirm('نقل #'+a.number+' ('+a.color+') إلى حظيرة «'+(_p?_p.name:'')+'»؟'))return;if(a){if(a.cat==='n'&&a.motherId)a.detached=true;recMove(a,pid);a.penId=pid;a.entered=new Date().toISOString();}save();toast('تم النقل');closeMdl();rHome();}
+function removeFromPen(id){if(!confirm('إخراج هذا الكائن من الحظيرة؟'))return;const a=db.animals.find(x=>x.id===id);if(a){recMove(a,null);a.penId=null;a.entered=null;}save();toast('تم الإخراج');closeMdl();rHome();}
 
 // ====== OFFSPRING ======
 let offRows=[{gender:'أنثى',number:'',color:COLORS[0].v}];
@@ -1327,13 +1351,13 @@ function rPV(){
 }
 function togPVSel(){pvMode=!pvMode;pvSel=[];rPV();}
 function togPVA(id){pvSel=pvSel.includes(id)?pvSel.filter(x=>x!==id):[...pvSel,id];rPV();}
-function rmPVA(id){if(!confirm('إخراج هذا الكائن من الحظيرة؟'))return;const a=db.animals.find(x=>x.id===id);if(a){a.penId=null;a.entered=null;}save();rPV();rPens();}
+function rmPVA(id){if(!confirm('إخراج هذا الكائن من الحظيرة؟'))return;const a=db.animals.find(x=>x.id===id);if(a){recMove(a,null);a.penId=null;a.entered=null;}save();rPV();rPens();}
 function bulkTr(){
   const others=db.pens.filter(p=>p.id!==pvPen);
   if(!others.length){toast('لا حظائر أخرى',true);return;}
   openMdl(`نقل ${pvSel.length} إلى...`,others.map(p=>`<div class="li" style="cursor:pointer" onclick="doBTr('${p.id}')"><span style="font-weight:700">${p.name}</span></div>`).join(''));
 }
-function doBTr(pid){const _p=db.pens.find(p=>p.id===pid);if(!confirm('نقل '+pvSel.length+' كائن إلى حظيرة «'+(_p?_p.name:'')+'»؟'))return;pvSel.forEach(id=>{const a=db.animals.find(x=>x.id===id);if(a){if(a.cat==='n'&&a.motherId)a.detached=true;a.penId=pid;a.entered=new Date().toISOString();}});save();toast(`تم نقل ${pvSel.length}`);closeMdl();rPens();}
+function doBTr(pid){const _p=db.pens.find(p=>p.id===pid);if(!confirm('نقل '+pvSel.length+' كائن إلى حظيرة «'+(_p?_p.name:'')+'»؟'))return;pvSel.forEach(id=>{const a=db.animals.find(x=>x.id===id);if(a){if(a.cat==='n'&&a.motherId)a.detached=true;recMove(a,pid);a.penId=pid;a.entered=new Date().toISOString();}});save();toast(`تم نقل ${pvSel.length}`);closeMdl();rPens();}
 function bulkDel(){
   if(!confirm(`حذف ${pvSel.length} كائن؟`))return;
   const offs=db.animals.filter(a=>pvSel.includes(a.motherId));
@@ -1363,7 +1387,7 @@ function doEditPen(id){if(guardGuest())return;
   save();toast('تم الحفظ');closeMdl();rPens();
 }
 function delPen(id){
-  if(confirm('حذف الحظيرة؟')){db.animals.forEach(a=>{if(a.penId===id){a.penId=null;a.entered=null;}});db.pens=db.pens.filter(p=>p.id!==id);save();toast('تم');closeMdl();rPens();}
+  if(confirm('حذف الحظيرة؟')){db.animals.forEach(a=>{if(a.penId===id){recMove(a,null);a.penId=null;a.entered=null;}});db.pens=db.pens.filter(p=>p.id!==id);save();toast('تم');closeMdl();rPens();}
 }
 let atpSel=[];
 function openAddToPen(pid){
@@ -1378,7 +1402,7 @@ function togATP(id,pid,el){
 }
 function saveATP(pid){if(guardGuest())return;
   if(!atpSel.length){toast('اختر كائن',true);return;}
-  atpSel.forEach(id=>{const a=db.animals.find(x=>x.id===id);if(a){if(a.cat==='n'&&a.motherId)a.detached=true;a.penId=pid;a.entered=new Date().toISOString();}});
+  atpSel.forEach(id=>{const a=db.animals.find(x=>x.id===id);if(a){if(a.cat==='n'&&a.motherId)a.detached=true;recMove(a,pid);a.penId=pid;a.entered=new Date().toISOString();}});
   atpSel=[];save();toast('تمت الإضافة');closeMdl();rPens();rHome();
 }
 
@@ -1561,6 +1585,7 @@ function openDorperAnimal(id){
       ${a.alive?`<button class="btn-r" onclick="showDorDF()">💀 نفوق</button>`:`<button class="btn-g" onclick="undoDorDeath()">↩ إلغاء</button>`}
       <button class="btn-g" onclick="openSellDor()">💰 بيع</button>
       <button class="btn-g" onclick="openTransferDor()">🧱 ${pen?'نقل':'لحظيرة'}</button>
+      <button class="btn-g" onclick="showMoves('${a.id}','d')">🧭 حركة</button>
       ${cat==='n'&&a.gender==='أنثى'?`<button class="btn-g green" onclick="promoteDor()">❤️ أم</button>`:''}
       <button class="btn-g" onclick="openEditDorTag()">✎ تعديل الرقم</button>
       <button class="btn-r" onclick="showDorDC()">🗑 حذف</button>
@@ -1721,8 +1746,8 @@ function openTransferDor(){
   const others=db.dorperPens.filter(p=>p.id!==a.penId);
   openMdl(`نقل ${tbadge(a.number,a.color)}`,`${a.penId?`<button class="btn-r mb8 w100 jc" onclick="removeFromDorPen('${curDorAnimal}')">🚪 إخراج من الحظيرة</button>`:''}${others.length===0?'<div class="empty">لا توجد حظائر أخرى</div>':others.map(p=>`<div class="li" style="cursor:pointer" onclick="doTransferDor('${curDorAnimal}','${p.id}')"><span style="font-weight:700">${p.name}</span><span class="muted" style="font-size:11px">${p.alert!==false?`تنبيه ${p.days}y`:'بلا تنبيه'}</span></div>`).join('')}`);
 }
-function doTransferDor(aid,pid){const a=db.dorperAnimals.find(x=>x.id===aid);const _p=db.dorperPens.find(p=>p.id===pid);if(a&&!confirm('نقل #'+a.number+' ('+a.color+') إلى حظيرة «'+(_p?_p.name:'')+'»؟'))return;if(a){if(a.cat==='n'&&a.motherId)a.detached=true;a.penId=pid;a.entered=new Date().toISOString();}save();toast('تم النقل');closeMdl();rDorperPens();}
-function removeFromDorPen(id){if(!confirm('إخراج هذا الرأس من الحظيرة؟'))return;const a=db.dorperAnimals.find(x=>x.id===id);if(a){a.penId=null;a.entered=null;}save();toast('تم الإخراج');closeMdl();rDorperPens();}
+function doTransferDor(aid,pid){const a=db.dorperAnimals.find(x=>x.id===aid);const _p=db.dorperPens.find(p=>p.id===pid);if(a&&!confirm('نقل #'+a.number+' ('+a.color+') إلى حظيرة «'+(_p?_p.name:'')+'»؟'))return;if(a){if(a.cat==='n'&&a.motherId)a.detached=true;recMove(a,pid);a.penId=pid;a.entered=new Date().toISOString();}save();toast('تم النقل');closeMdl();rDorperPens();}
+function removeFromDorPen(id){if(!confirm('إخراج هذا الرأس من الحظيرة؟'))return;const a=db.dorperAnimals.find(x=>x.id===id);if(a){recMove(a,null);a.penId=null;a.entered=null;}save();toast('تم الإخراج');closeMdl();rDorperPens();}
 let dorOffRows=[{gender:'أنثى',number:'',color:COLORS[0].v}];
 function openDorOffs(){dorOffRows=[{gender:'أنثى',number:'',color:COLORS[0].v}];rDorOffs();}
 function rDorOffs(){
@@ -1769,13 +1794,13 @@ function rDPV(){
 }
 function togDPVSel(){dpvMode=!dpvMode;dpvSel=[];rDPV();}
 function togDPVA(id){dpvSel=dpvSel.includes(id)?dpvSel.filter(x=>x!==id):[...dpvSel,id];rDPV();}
-function rmDPVA(id){if(!confirm('إخراج هذا الرأس من الحظيرة؟'))return;const a=db.dorperAnimals.find(x=>x.id===id);if(a){a.penId=null;a.entered=null;}save();rDPV();rDorperPens();}
+function rmDPVA(id){if(!confirm('إخراج هذا الرأس من الحظيرة؟'))return;const a=db.dorperAnimals.find(x=>x.id===id);if(a){recMove(a,null);a.penId=null;a.entered=null;}save();rDPV();rDorperPens();}
 function bulkDTr(){
   const others=db.dorperPens.filter(p=>p.id!==dpvPen);
   if(!others.length){toast('لا حظائر أخرى',true);return;}
   openMdl(`نقل ${dpvSel.length} إلى...`,others.map(p=>`<div class="li" style="cursor:pointer" onclick="doBDTr('${p.id}')"><span style="font-weight:700">${p.name}</span></div>`).join(''));
 }
-function doBDTr(pid){const _p=db.dorperPens.find(p=>p.id===pid);if(!confirm('نقل '+dpvSel.length+' كائن إلى حظيرة «'+(_p?_p.name:'')+'»؟'))return;dpvSel.forEach(id=>{const a=db.dorperAnimals.find(x=>x.id===id);if(a){if(a.cat==='n'&&a.motherId)a.detached=true;a.penId=pid;a.entered=new Date().toISOString();}});save();toast(`تم نقل ${dpvSel.length}`);closeMdl();rDorperPens();}
+function doBDTr(pid){const _p=db.dorperPens.find(p=>p.id===pid);if(!confirm('نقل '+dpvSel.length+' كائن إلى حظيرة «'+(_p?_p.name:'')+'»؟'))return;dpvSel.forEach(id=>{const a=db.dorperAnimals.find(x=>x.id===id);if(a){if(a.cat==='n'&&a.motherId)a.detached=true;recMove(a,pid);a.penId=pid;a.entered=new Date().toISOString();}});save();toast(`تم نقل ${dpvSel.length}`);closeMdl();rDorperPens();}
 function bulkDDel(){
   if(!confirm(`حذف ${dpvSel.length} رأس؟`))return;
   db.dorperAnimals=db.dorperAnimals.filter(a=>!dpvSel.includes(a.id));
@@ -1801,7 +1826,7 @@ function doEditDorperPen(id){if(guardGuest())return;
   save();toast('تم الحفظ');closeMdl();rDorperPens();
 }
 function delDorperPen(id){
-  if(confirm('حذف الحظيرة؟')){db.dorperAnimals.forEach(a=>{if(a.penId===id)a.penId=null;});db.dorperPens=db.dorperPens.filter(p=>p.id!==id);save();toast('تم');closeMdl();rDorperPens();}
+  if(confirm('حذف الحظيرة؟')){db.dorperAnimals.forEach(a=>{if(a.penId===id){recMove(a,null);a.penId=null;}});db.dorperPens=db.dorperPens.filter(p=>p.id!==id);save();toast('تم');closeMdl();rDorperPens();}
 }
 let atpDorSel=[];
 function openAddToDorperPen(pid){
@@ -1816,7 +1841,7 @@ function togATPDor(id,pid,el){
 }
 function saveATPDor(pid){if(guardGuest())return;
   if(!atpDorSel.length){toast('اختر رأس',true);return;}
-  atpDorSel.forEach(id=>{const a=db.dorperAnimals.find(x=>x.id===id);if(a){if(a.cat==='n'&&a.motherId)a.detached=true;a.penId=pid;a.entered=new Date().toISOString();}});
+  atpDorSel.forEach(id=>{const a=db.dorperAnimals.find(x=>x.id===id);if(a){if(a.cat==='n'&&a.motherId)a.detached=true;recMove(a,pid);a.penId=pid;a.entered=new Date().toISOString();}});
   atpDorSel=[];save();toast('تمت الإضافة');closeMdl();rDorperPens();
 }
 
@@ -1976,6 +2001,7 @@ function openPygmyAnimal(id){
       ${a.alive?`<button class="btn-r" onclick="showPgDF()">💀 نفوق</button>`:`<button class="btn-g" onclick="undoPgDeath()">↩ إلغاء</button>`}
       <button class="btn-g" onclick="openSellPg()">💰 بيع</button>
       <button class="btn-g" onclick="openTransferPg()">🧱 ${pen?'نقل':'لحظيرة'}</button>
+      <button class="btn-g" onclick="showMoves('${a.id}','p')">🧭 حركة</button>
       ${cat==='n'&&a.gender==='أنثى'?`<button class="btn-g green" onclick="promotePg()">❤️ أم</button>`:''}
       <button class="btn-g" onclick="openEditPgTag()">✎ تعديل الرقم</button>
       <button class="btn-r" onclick="showPgDC()">🗑 حذف</button>
@@ -2111,8 +2137,8 @@ function openTransferPg(){
   const others=db.pygmyPens.filter(p=>p.id!==a.penId);
   openMdl(`نقل ${tbadge(a.number,a.color)}`,`${a.penId?`<button class="btn-r mb8 w100 jc" onclick="removeFromPgPen('${curPgAnimal}')">🚪 إخراج من الحظيرة</button>`:''}${others.length===0?'<div class="empty">لا توجد حظائر أخرى</div>':others.map(p=>`<div class="li" style="cursor:pointer" onclick="doTransferPg('${curPgAnimal}','${p.id}')"><span style="font-weight:700">${p.name}</span><span class="muted" style="font-size:11px">${p.alert!==false?`تنبيه ${p.days}y`:'بلا تنبيه'}</span></div>`).join('')}`);
 }
-function doTransferPg(aid,pid){const a=db.pygmyAnimals.find(x=>x.id===aid);const _p=db.pygmyPens.find(p=>p.id===pid);if(a&&!confirm('نقل #'+a.number+' ('+a.color+') إلى حظيرة «'+(_p?_p.name:'')+'»؟'))return;if(a){if(a.cat==='n'&&a.motherId)a.detached=true;a.penId=pid;a.entered=new Date().toISOString();}save();toast('تم النقل');closeMdl();rPygmyPens();}
-function removeFromPgPen(id){if(!confirm('إخراج هذا الرأس من الحظيرة؟'))return;const a=db.pygmyAnimals.find(x=>x.id===id);if(a){a.penId=null;a.entered=null;}save();toast('تم الإخراج');closeMdl();rPygmyPens();}
+function doTransferPg(aid,pid){const a=db.pygmyAnimals.find(x=>x.id===aid);const _p=db.pygmyPens.find(p=>p.id===pid);if(a&&!confirm('نقل #'+a.number+' ('+a.color+') إلى حظيرة «'+(_p?_p.name:'')+'»؟'))return;if(a){if(a.cat==='n'&&a.motherId)a.detached=true;recMove(a,pid);a.penId=pid;a.entered=new Date().toISOString();}save();toast('تم النقل');closeMdl();rPygmyPens();}
+function removeFromPgPen(id){if(!confirm('إخراج هذا الرأس من الحظيرة؟'))return;const a=db.pygmyAnimals.find(x=>x.id===id);if(a){recMove(a,null);a.penId=null;a.entered=null;}save();toast('تم الإخراج');closeMdl();rPygmyPens();}
 let pgOffRows=[{gender:'أنثى',number:'',color:COLORS[0].v}];
 function openPgOffs(){pgOffRows=[{gender:'أنثى',number:'',color:COLORS[0].v}];rPgOffs();}
 function rPgOffs(){
@@ -2159,13 +2185,13 @@ function rPGV(){
 }
 function togPGVSel(){pgvMode=!pgvMode;pgvSel=[];rPGV();}
 function togPGVA(id){pgvSel=pgvSel.includes(id)?pgvSel.filter(x=>x!==id):[...pgvSel,id];rPGV();}
-function rmPGVA(id){if(!confirm('إخراج هذا الرأس من الحظيرة؟'))return;const a=db.pygmyAnimals.find(x=>x.id===id);if(a){a.penId=null;a.entered=null;}save();rPGV();rPygmyPens();}
+function rmPGVA(id){if(!confirm('إخراج هذا الرأس من الحظيرة؟'))return;const a=db.pygmyAnimals.find(x=>x.id===id);if(a){recMove(a,null);a.penId=null;a.entered=null;}save();rPGV();rPygmyPens();}
 function bulkPgTr(){
   const others=db.pygmyPens.filter(p=>p.id!==pgvPen);
   if(!others.length){toast('لا حظائر أخرى',true);return;}
   openMdl(`نقل ${pgvSel.length} إلى...`,others.map(p=>`<div class="li" style="cursor:pointer" onclick="doBPgTr('${p.id}')"><span style="font-weight:700">${p.name}</span></div>`).join(''));
 }
-function doBPgTr(pid){const _p=db.pygmyPens.find(p=>p.id===pid);if(!confirm('نقل '+pgvSel.length+' كائن إلى حظيرة «'+(_p?_p.name:'')+'»؟'))return;pgvSel.forEach(id=>{const a=db.pygmyAnimals.find(x=>x.id===id);if(a){if(a.cat==='n'&&a.motherId)a.detached=true;a.penId=pid;a.entered=new Date().toISOString();}});save();toast(`تم نقل ${pgvSel.length}`);closeMdl();rPygmyPens();}
+function doBPgTr(pid){const _p=db.pygmyPens.find(p=>p.id===pid);if(!confirm('نقل '+pgvSel.length+' كائن إلى حظيرة «'+(_p?_p.name:'')+'»؟'))return;pgvSel.forEach(id=>{const a=db.pygmyAnimals.find(x=>x.id===id);if(a){if(a.cat==='n'&&a.motherId)a.detached=true;recMove(a,pid);a.penId=pid;a.entered=new Date().toISOString();}});save();toast(`تم نقل ${pgvSel.length}`);closeMdl();rPygmyPens();}
 function bulkPgDel(){
   if(!confirm(`حذف ${pgvSel.length} رأس؟`))return;
   db.pygmyAnimals=db.pygmyAnimals.filter(a=>!pgvSel.includes(a.id));
@@ -2191,7 +2217,7 @@ function doEditPygmyPen(id){if(guardGuest())return;
   save();toast('تم الحفظ');closeMdl();rPygmyPens();
 }
 function delPygmyPen(id){
-  if(confirm('حذف الحظيرة؟')){db.pygmyAnimals.forEach(a=>{if(a.penId===id)a.penId=null;});db.pygmyPens=db.pygmyPens.filter(p=>p.id!==id);save();toast('تم');closeMdl();rPygmyPens();}
+  if(confirm('حذف الحظيرة؟')){db.pygmyAnimals.forEach(a=>{if(a.penId===id){recMove(a,null);a.penId=null;}});db.pygmyPens=db.pygmyPens.filter(p=>p.id!==id);save();toast('تم');closeMdl();rPygmyPens();}
 }
 let atpPgSel=[];
 function openAddToPygmyPen(pid){
@@ -2206,7 +2232,7 @@ function togATPPg(id,pid,el){
 }
 function saveATPPg(pid){if(guardGuest())return;
   if(!atpPgSel.length){toast('اختر رأس',true);return;}
-  atpPgSel.forEach(id=>{const a=db.pygmyAnimals.find(x=>x.id===id);if(a){if(a.cat==='n'&&a.motherId)a.detached=true;a.penId=pid;a.entered=new Date().toISOString();}});
+  atpPgSel.forEach(id=>{const a=db.pygmyAnimals.find(x=>x.id===id);if(a){if(a.cat==='n'&&a.motherId)a.detached=true;recMove(a,pid);a.penId=pid;a.entered=new Date().toISOString();}});
   atpPgSel=[];save();toast('تمت الإضافة');closeMdl();rPygmyPens();
 }
 
