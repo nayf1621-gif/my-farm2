@@ -709,6 +709,17 @@ function showMoves(id,kind){
   `);
 }
 
+
+// ====== PERSISTENT BIRTH COUNTER (مواليد جدد) ======
+function _deriveBirthLog(){return db.animals.filter(a=>a.motherId&&a.addedAt).map(a=>({id:a.id,date:a.addedAt.slice(0,10)}));}
+function cfmResetNewBirths(){
+  if(guardGuest())return;
+  if(!confirm('تصفير عدّاد المواليد الجدد؟ لا يمكن التراجع.'))return;
+  db.birthLog=[];save();toast('تم التصفير');rRep();
+}
+function ensureBirthLog(){if(!Array.isArray(db.birthLog))db.birthLog=_deriveBirthLog();return db.birthLog;}
+function getBirthLog(){return Array.isArray(db.birthLog)?db.birthLog:_deriveBirthLog();}
+
 // ====== HIJRI/GREGORIAN DATE PICKER (global) ======
 const HIJRI_MONTHS=['محرم','صفر','ربيع الأول','ربيع الآخر','جمادى الأولى','جمادى الآخرة','رجب','شعبان','رمضان','شوال','ذو القعدة','ذو الحجة'];
 let calMode='g';
@@ -1280,9 +1291,11 @@ function saveOffs(){if(guardGuest())return;
     if(db.animals.some(a=>a.number===r.number&&a.color===r.color)){err.textContent=`${r.number}(${r.color}) مستخدم`;err.style.display='block';return;}
   }
   const mid=curAnimal;
+  ensureBirthLog();
   const _m0=db.animals.find(a=>a.id===mid);
   if(_m0)addBirthRecord(_m0,db.animals.filter(a=>a.motherId===mid),bd,rows.length);
   rows.forEach(r=>db.animals.push({id:uid(),number:r.number,color:r.color,cat:'n',gender:r.gender,alive:true,twin:false,birthDate:r.bd,penId:null,entered:null,motherId:mid,addedAt:new Date().toISOString(),notes:[]}));
+  db.animals.slice(-rows.length).forEach(_a=>db.birthLog.push({id:_a.id,date:(_a.addedAt||'').slice(0,10)}));
   const tot=db.animals.filter(a=>a.motherId===mid).length;
   const m=db.animals.find(a=>a.id===mid);
   if(m){
@@ -2583,13 +2596,13 @@ function rRep(){
   document.getElementById('rbc').innerHTML=`<div class="sc"><div class="v gold">${bc.t.length}</div><div class="l">متأومة</div></div><div class="sc"><div class="v" style="color:#4472A8">${bc.s.length}</div><div class="l">غير متأومة</div></div>`;
   const A=db.animals;
   const mothers=A.filter(a=>a.cat==='m'&&a.alive);
-  const nR=A.filter(a=>a.cat==='n'&&a.alive&&a.addedAt&&inR(a.addedAt.slice(0,10)));
+  const nR=getBirthLog().filter(e=>e.date&&inR(e.date));
   const dR=A.filter(a=>!a.alive&&a.deathAt&&inR(a.deathAt.slice(0,10)));
   const prod=mothers.filter(m=>A.some(o=>o.motherId===m.id&&o.cat==='n'));
   const pPct=mothers.length?Math.round(prod.length/mothers.length*100):0;
   const twin=mothers.filter(m=>m.twin);
   const tPct=prod.length?Math.round(twin.length/prod.length*100):0;
-  document.getElementById('rherd').innerHTML=`<div class="sc"><div class="v" style="color:#4472A8">${nR.length}</div><div class="l">مواليد جدد</div></div><div class="sc"><div class="v red">${dR.length}</div><div class="l">نفوق</div></div><div class="sc"><div class="v green">${pPct}%</div><div class="l">نسبة الأمهات المنتجة</div></div><div class="sc" style="cursor:pointer" onclick="showTwinDetail()"><div class="v gold">${db.twinArchive||0}</div><div class="l">الأمهات المتأومة (تراكمي)</div><div style="font-size:10px;color:#C79A3E">اضغط للتفاصيل</div></div>`;
+  document.getElementById('rherd').innerHTML=`<div class="sc"><div class="v" style="color:#4472A8">${nR.length}</div><div class="l">مواليد جدد</div><button class="btn-r" style="font-size:10px;padding:3px 8px;margin-top:6px" onclick="cfmResetNewBirths()" ${gHide()}>🗑 تصفير</button></div><div class="sc"><div class="v red">${dR.length}</div><div class="l">نفوق</div></div><div class="sc"><div class="v green">${pPct}%</div><div class="l">نسبة الأمهات المنتجة</div></div><div class="sc" style="cursor:pointer" onclick="showTwinDetail()"><div class="v gold">${db.twinArchive||0}</div><div class="l">الأمهات المتأومة (تراكمي)</div><div style="font-size:10px;color:#C79A3E">اضغط للتفاصيل</div></div>`;
   if(cat){
     const cE=fE.filter(e=>e.category===cat);
     const cT=cE.reduce((a,b)=>a+Number(b.amount||0),0);
