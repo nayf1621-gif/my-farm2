@@ -412,7 +412,6 @@ input,select,textarea{font-family:'Tajawal',sans-serif}
     <select id="rcat" style="background:#F3ECDD;border:1px solid #E1D6BB;border-radius:8px;padding:8px;font-size:13px;width:100%" onchange="rRep()"><option value="">الكل</option><option>حلال</option><option>مكعب</option><option>حشائش</option><option>أدوية</option><option>فيتامينات</option><option>ماء</option><option>رواتب</option><option>صيانة</option><option>بنزين</option><option>إيجار</option><option>تطعيمات</option><option>أخرى</option></select>
     <div id="rcatr" class="mt8"></div>
   </div>
-  <div class="card mb10"><div class="st mb8">مقارنة شهرية</div><div id="rmonth"></div></div>
   <div class="card mb10">
     <div class="sh"><span class="st">📌 عدد الأمهات المسجّل (مرجع)</span><button class="btn-g" onclick="openSetMotherBaseline()">تعديل</button></div>
     <div id="rmotherbase"></div>
@@ -2608,14 +2607,6 @@ function rRep(){
     const cT=cE.reduce((a,b)=>a+Number(b.amount||0),0);
     document.getElementById('rcatr').innerHTML=`<div class="sc mb8"><div class="v red">${cT.toLocaleString('en-US')}</div><div class="l">${cat} ﷼</div><div class="s muted">${cE.length} عملية</div></div>${cE.map(e=>`<div class="li"><span style="font-size:12px">${e.desc||e.category}</span><span class="red" style="font-size:11px">${Number(e.amount||0).toLocaleString('en-US')} · ${fmt(e.date)}</span></div>`).join('')}`;
   }else document.getElementById('rcatr').innerHTML='';
-  const mk=d=>d.slice(0,7);
-  const months=[...new Set([...fE,...fS].map(x=>mk(x.date)))].sort();
-  const maxM=Math.max(1,...months.map(m=>{const ms=fS.filter(s=>mk(s.date)===m).reduce((a,b)=>a+Number(b.amount||0),0);const me=fE.filter(e=>mk(e.date)===m).reduce((a,b)=>a+Number(b.amount||0),0);return Math.max(ms,me);}));
-  document.getElementById('rmonth').innerHTML=months.length===0?'<div class="muted" style="font-size:12px">لا بيانات</div>':months.map(m=>{
-    const ms=fS.filter(s=>mk(s.date)===m).reduce((a,b)=>a+Number(b.amount||0),0);
-    const me=fE.filter(e=>mk(e.date)===m).reduce((a,b)=>a+Number(b.amount||0),0);
-    return`<div class="mb8"><div class="muted" style="font-size:11px;margin-bottom:3px">${m}</div><div style="font-size:10px" class="green">مبيعات ${ms.toLocaleString('en-US')}</div><div class="bar"><div class="bf" style="width:${Math.round(ms/maxM*100)}%;background:#6E7B45"></div></div><div style="font-size:10px;margin-top:5px" class="red">مصروفات ${me.toLocaleString('en-US')}</div><div class="bar"><div class="bf" style="width:${Math.round(me/maxM*100)}%;background:#A8503A"></div></div></div>`;
-  }).join('');
 
   // Mother baseline reference
   const mbEl=document.getElementById('rmotherbase');
