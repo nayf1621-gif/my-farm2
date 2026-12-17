@@ -719,6 +719,19 @@ function cfmResetNewBirths(){
 function ensureBirthLog(){if(!Array.isArray(db.birthLog))db.birthLog=_deriveBirthLog();return db.birthLog;}
 function getBirthLog(){return Array.isArray(db.birthLog)?db.birthLog:_deriveBirthLog();}
 
+
+function weanAnimal(id,kind){
+  if(guardGuest())return;
+  const arr=kind==='d'?db.dorperAnimals:kind==='p'?db.pygmyAnimals:db.animals;
+  const a=arr.find(x=>x.id===id);if(!a)return;
+  if(!confirm('فطام #'+a.number+' ('+a.color+')؟ سيُحذف من صفحة أمه.'))return;
+  a.weaned=true;a.weanDate=tod();a.detached=true;
+  save();toast('تم الفطام');
+  if(kind==='d'){openDorperAnimal(id);rDorperPens();}
+  else if(kind==='p'){openPygmyAnimal(id);rPygmyPens();}
+  else{rAnimal();rHome();}
+}
+
 // ====== HIJRI/GREGORIAN DATE PICKER (global) ======
 const HIJRI_MONTHS=['محرم','صفر','ربيع الأول','ربيع الآخر','جمادى الأولى','جمادى الآخرة','رجب','شعبان','رمضان','شوال','ذو القعدة','ذو الحجة'];
 let calMode='g';
@@ -1133,13 +1146,14 @@ function rAnimal(){
 
   openMdl(`#${a.number}`,`
     <div class="flex jb ac mb10">
-      <div>${tbadge(a.number,a.color)}<div class="muted mt8" style="font-size:11px">${a.cat==='m'?'أم':'مولود'} · ${a.gender}</div>${mother?`<div style="font-size:11px;margin-top:4px">الأم: <span onclick="closeMdl();openAnimal('${mother.id}')" style="cursor:pointer">${tbadge(mother.number,mother.color)}</span></div>`:''}${a.cat==='m'?`<div class="muted" style="font-size:11px;margin-top:4px">آخر ولادة: ${lastBirthDate?fmt(lastBirthDate):'لا يوجد'}</div>${daysSinceLastBirth!==null?`<div style="font-size:12px;font-weight:700;${daysSinceLastBirth>=(db.overdueDays||150)?'color:#A8503A':'color:#6E7B45'};margin-top:3px">مضى ${daysSinceLastBirth} يوم${daysSinceLastBirth>=(db.overdueDays||150)?' ⚠️':''}</div>`:''}`:''}${a.cat==='n'&&a.birthDate?`<div class="muted" style="font-size:11px">الميلاد: ${fmt(a.birthDate)}</div><div style="font-size:13px;font-weight:700;color:#6E7B45;margin-top:5px">🗓 العمر: ${Math.floor((new Date()-new Date(a.birthDate))/86400000)} يوم</div>${Math.floor((new Date()-new Date(a.birthDate))/86400000)>=90?`<div style="font-size:12px;font-weight:700;color:#A8503A;margin-top:4px;background:#A8503A15;border:1px solid #A8503A44;border-radius:8px;padding:6px 10px">⚠️ حان وقت الفطام — مضى أكثر من 90 يوم</div>`:''}`:''}${pen?`<div class="muted" style="font-size:11px">الحظيرة: ${pen.name}</div>`:''}${!a.alive&&a.deathCause?`<div class="red" style="font-size:11px">السبب: ${a.deathCause}</div>`:''}</div><span class="chip ${a.alive?'cg':'cr'}">${a.alive?'حي':'نافق'}</span>${a.cat==='m'&&a.twin?'<span class="chip cau">متأومة</span>':''}</div>
+      <div>${tbadge(a.number,a.color)}<div class="muted mt8" style="font-size:11px">${a.cat==='m'?'أم':'مولود'} · ${a.gender}</div>${mother?`<div style="font-size:11px;margin-top:4px">الأم: <span onclick="closeMdl();openAnimal('${mother.id}')" style="cursor:pointer">${tbadge(mother.number,mother.color)}</span></div>`:''}${a.cat==='m'?`<div class="muted" style="font-size:11px;margin-top:4px">آخر ولادة: ${lastBirthDate?fmt(lastBirthDate):'لا يوجد'}</div>${daysSinceLastBirth!==null?`<div style="font-size:12px;font-weight:700;${daysSinceLastBirth>=(db.overdueDays||150)?'color:#A8503A':'color:#6E7B45'};margin-top:3px">مضى ${daysSinceLastBirth} يوم${daysSinceLastBirth>=(db.overdueDays||150)?' ⚠️':''}</div>`:''}`:''}${a.cat==='n'&&a.birthDate?`<div class="muted" style="font-size:11px">الميلاد: ${fmt(a.birthDate)}</div><div style="font-size:13px;font-weight:700;color:#6E7B45;margin-top:5px">🗓 العمر: ${Math.floor((new Date()-new Date(a.birthDate))/86400000)} يوم</div>${a.weaned?`<div style="font-size:12px;font-weight:700;color:#4472A8;margin-top:4px">🍼 مفطوم${a.weanDate?' بتاريخ '+fmt(a.weanDate):''}</div>`:''}${(!a.weaned&&Math.floor((new Date()-new Date(a.birthDate))/86400000)>=90)?`<div style="font-size:12px;font-weight:700;color:#A8503A;margin-top:4px;background:#A8503A15;border:1px solid #A8503A44;border-radius:8px;padding:6px 10px">⚠️ حان وقت الفطام — مضى أكثر من 90 يوم</div>`:''}`:''}${pen?`<div class="muted" style="font-size:11px">الحظيرة: ${pen.name}</div>`:''}${!a.alive&&a.deathCause?`<div class="red" style="font-size:11px">السبب: ${a.deathCause}</div>`:''}</div><span class="chip ${a.alive?'cg':'cr'}">${a.alive?'حي':'نافق'}</span>${a.cat==='m'&&a.twin?'<span class="chip cau">متأومة</span>':''}</div>
     </div>
     <div class="fw gap8 mb8" ${gHide()}>
       ${a.alive?`<button class="btn-r" onclick="showDF()">💀 نفوق</button>`:`<button class="btn-g" onclick="undoDeath()">↩ إلغاء</button>`}
       <button class="btn-g" onclick="openSellA()">💰 بيع</button>
       <button class="btn-g" onclick="openTransfer()">🧱 ${pen?'نقل':'لحظيرة'}</button>
       <button class="btn-g" onclick="showMoves('${a.id}','s')">🧭 حركة</button>
+      ${a.cat==='n'&&!a.weaned?`<button class="btn-g" onclick="weanAnimal('${a.id}','s')">🍼 فطام</button>`:''}
       ${a.cat==='n'&&a.gender==='أنثى'?`<button class="btn-g green" onclick="promote()">❤️ أم</button>`:''}
       <button class="btn-g" onclick="openEditAnimalTag()">✎ تعديل الرقم</button>
       <button class="btn-r" onclick="showDC()">🗑 حذف</button>
@@ -1588,7 +1602,7 @@ function openDorperAnimal(id){
       <div>
         <div class="muted mb4" style="font-size:11px">${cat==='m'?'أم':'مولود'} · ${a.gender}${pen?' · '+pen.name:' · بدون حظيرة'}</div>
         ${mother?`<div style="font-size:11px;margin-top:4px">الأم: <span onclick="closeMdl();openDorperAnimal('${mother.id}')" style="cursor:pointer">${tbadge(mother.number,mother.color)}</span></div>`:''}
-        ${cat==='n'&&a.birthDate?`<div class="muted" style="font-size:11px;margin-top:4px">الميلاد: ${fmt(a.birthDate)}</div><div style="font-size:13px;font-weight:700;color:#6E7B45;margin-top:4px">🗓 العمر: ${age} يوم</div>`:''}
+        ${cat==='n'&&a.birthDate?`<div class="muted" style="font-size:11px;margin-top:4px">الميلاد: ${fmt(a.birthDate)}</div><div style="font-size:13px;font-weight:700;color:#6E7B45;margin-top:4px">🗓 العمر: ${age} يوم</div>${a.weaned?`<div style="font-size:12px;font-weight:700;color:#4472A8;margin-top:4px">🍼 مفطوم${a.weanDate?' بتاريخ '+fmt(a.weanDate):''}</div>`:''}`:''}
         ${!a.alive&&a.deathCause?`<div class="red" style="font-size:11px;margin-top:4px">السبب: ${a.deathCause}</div>`:''}
       </div>
       <span class="chip ${a.alive?'cg':'cr'}">${a.alive?'حي':'نافق'}</span>
@@ -1598,6 +1612,7 @@ function openDorperAnimal(id){
       <button class="btn-g" onclick="openSellDor()">💰 بيع</button>
       <button class="btn-g" onclick="openTransferDor()">🧱 ${pen?'نقل':'لحظيرة'}</button>
       <button class="btn-g" onclick="showMoves('${a.id}','d')">🧭 حركة</button>
+      ${cat==='n'&&!a.weaned?`<button class="btn-g" onclick="weanAnimal('${a.id}','d')">🍼 فطام</button>`:''}
       ${cat==='n'&&a.gender==='أنثى'?`<button class="btn-g green" onclick="promoteDor()">❤️ أم</button>`:''}
       <button class="btn-g" onclick="openEditDorTag()">✎ تعديل الرقم</button>
       <button class="btn-r" onclick="showDorDC()">🗑 حذف</button>
@@ -2004,7 +2019,7 @@ function openPygmyAnimal(id){
       <div>
         <div class="muted mb4" style="font-size:11px">${cat==='m'?'أم':'مولود'} · ${a.gender}${pen?' · '+pen.name:' · بدون حظيرة'}</div>
         ${mother?`<div style="font-size:11px;margin-top:4px">الأم: <span onclick="closeMdl();openPygmyAnimal('${mother.id}')" style="cursor:pointer">${tbadge(mother.number,mother.color)}</span></div>`:''}
-        ${cat==='n'&&a.birthDate?`<div class="muted" style="font-size:11px;margin-top:4px">الميلاد: ${fmt(a.birthDate)}</div><div style="font-size:13px;font-weight:700;color:#6E7B45;margin-top:4px">🗓 العمر: ${age} يوم</div>`:''}
+        ${cat==='n'&&a.birthDate?`<div class="muted" style="font-size:11px;margin-top:4px">الميلاد: ${fmt(a.birthDate)}</div><div style="font-size:13px;font-weight:700;color:#6E7B45;margin-top:4px">🗓 العمر: ${age} يوم</div>${a.weaned?`<div style="font-size:12px;font-weight:700;color:#4472A8;margin-top:4px">🍼 مفطوم${a.weanDate?' بتاريخ '+fmt(a.weanDate):''}</div>`:''}`:''}
         ${!a.alive&&a.deathCause?`<div class="red" style="font-size:11px;margin-top:4px">السبب: ${a.deathCause}</div>`:''}
       </div>
       <span class="chip ${a.alive?'cg':'cr'}">${a.alive?'حي':'نافق'}</span>
@@ -2014,6 +2029,7 @@ function openPygmyAnimal(id){
       <button class="btn-g" onclick="openSellPg()">💰 بيع</button>
       <button class="btn-g" onclick="openTransferPg()">🧱 ${pen?'نقل':'لحظيرة'}</button>
       <button class="btn-g" onclick="showMoves('${a.id}','p')">🧭 حركة</button>
+      ${cat==='n'&&!a.weaned?`<button class="btn-g" onclick="weanAnimal('${a.id}','p')">🍼 فطام</button>`:''}
       ${cat==='n'&&a.gender==='أنثى'?`<button class="btn-g green" onclick="promotePg()">❤️ أم</button>`:''}
       <button class="btn-g" onclick="openEditPgTag()">✎ تعديل الرقم</button>
       <button class="btn-r" onclick="showPgDC()">🗑 حذف</button>
